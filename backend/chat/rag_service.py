@@ -6,7 +6,7 @@ from django.conf import settings
 from documents.services import load_faiss_index
 
 try:
-    from langchain_openai import ChatOpenAI
+    from langchain_google_genai import ChatGoogleGenerativeAI
     from langchain_core.prompts import ChatPromptTemplate
     from langchain_core.output_parsers import StrOutputParser
     from langchain_core.runnables import RunnablePassthrough
@@ -16,14 +16,13 @@ except ImportError:
 
 
 def get_llm(streaming=False):
-    api_key = getattr(settings, "OPENAI_API_KEY", None) or os.environ.get("OPENAI_API_KEY")
+    api_key = getattr(settings, "GEMINI_API_KEY", None) or os.environ.get("GEMINI_API_KEY")
     if not api_key:
-        raise ValueError("OPENAI_API_KEY not set")
-    return ChatOpenAI(
-        model=os.environ.get("OPENAI_CHAT_MODEL", "gpt-4o-mini"),
-        api_key=api_key,
+        raise ValueError("GEMINI_API_KEY not set")
+    return ChatGoogleGenerativeAI(
+        model=getattr(settings, "GEMINI_CHAT_MODEL", "gemini-2.5-flash"),
+        google_api_key=api_key,
         temperature=0.3,
-        streaming=streaming,
     )
 
 

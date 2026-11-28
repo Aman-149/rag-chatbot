@@ -1,6 +1,6 @@
 """
 RAG service layer: text extraction, chunking, embeddings, FAISS.
-Uses LangChain and OpenAI (or configurable LLM).
+Uses LangChain and Google Gemini.
 """
 import fcntl
 import os
@@ -15,14 +15,14 @@ from django.conf import settings
 try:
     from langchain.text_splitter import RecursiveCharacterTextSplitter
     from langchain_community.vectorstores import FAISS
-    from langchain_openai import OpenAIEmbeddings
+    from langchain_google_genai import GoogleGenerativeAIEmbeddings
     from langchain_core.documents import Document as LCDocument
     LANGCHAIN_AVAILABLE = True
 except ImportError:
     LANGCHAIN_AVAILABLE = False
     RecursiveCharacterTextSplitter = None
     FAISS = None
-    OpenAIEmbeddings = None
+    GoogleGenerativeAIEmbeddings = None
     LCDocument = None
 
 # PDF/text extraction
@@ -35,13 +35,16 @@ except ImportError:
 
 
 def get_embeddings():
-    """Return OpenAI embeddings (or configurable alternative)."""
-    if not LANGCHAIN_AVAILABLE or not OpenAIEmbeddings:
-        raise RuntimeError("LangChain/OpenAI not installed. pip install langchain langchain-openai.")
-    api_key = getattr(settings, "OPENAI_API_KEY", None) or os.environ.get("OPENAI_API_KEY")
+    """Return Google Gemini embeddings."""
+    if not LANGCHAIN_AVAILABLE or not GoogleGenerativeAIEmbeddings:
+        raise RuntimeError("LangChain/Google GenAI not installed. pip install langchain langchain-google-genai.")
+    api_key = getattr(settings, "GEMINI_API_KEY", None) or os.environ.get("GEMINI_API_KEY")
     if not api_key:
-        raise ValueError("OPENAI_API_KEY not set")
-    return OpenAIEmbeddings(api_key=api_key, model="text-embedding-3-small")
+        raise ValueError("GEMINI_API_KEY not set")
+    return GoogleGenerativeAIEmbeddings(
+        model=getattr(settings, "GEMINI_EMBEDDING_MODEL", "models/gemini-embedding-001"),
+        google_api_key=api_key,
+    )
 
 
 def extract_text_from_file(file_path: str, filename: str) -> str:
