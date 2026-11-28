@@ -1,6 +1,7 @@
 """Chat: RAG query (JSON and streaming), list history."""
 import json
 from rest_framework import status
+from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -80,10 +81,9 @@ class ChatStreamView(APIView):
         )
 
 
-class ChatHistoryListView(APIView):
+class ChatHistoryListView(ListAPIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = ChatHistorySerializer
 
-    def get(self, request):
-        qs = ChatHistory.objects.filter(user=request.user).order_by("-timestamp")[:100]
-        serializer = ChatHistorySerializer(qs, many=True)
-        return Response(serializer.data)
+    def get_queryset(self):
+        return ChatHistory.objects.filter(user=self.request.user).order_by("-timestamp", "-id")
