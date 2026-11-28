@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
@@ -11,6 +11,7 @@ export default function Admin() {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [file, setFile] = useState(null)
+  const fileInputRef = useRef(null)
 
   const fetchDocs = () => {
     api.get('/api/documents/').then((r) => setDocuments(r.data)).catch(() => setError('Failed to load')).finally(() => setLoading(false))
@@ -26,7 +27,11 @@ export default function Admin() {
     const form = new FormData()
     form.append('file', file)
     api.post('/api/documents/', form, { headers: { 'Content-Type': 'multipart/form-data' } })
-      .then(() => { setFile(null); fetchDocs() })
+      .then(() => {
+        setFile(null)
+        if (fileInputRef.current) fileInputRef.current.value = ''
+        fetchDocs()
+      })
       .catch((err) => setError(err.response?.data?.error || 'Upload failed'))
       .finally(() => setUploading(false))
   }
@@ -50,7 +55,7 @@ export default function Admin() {
         <h1>Knowledge base</h1>
         <p className={styles.subtitle}>Upload PDF or text. They will be indexed for the chatbot.</p>
         <form onSubmit={handleUpload} className={styles.uploadForm}>
-          <input type="file" accept=".pdf,.txt,.md" onChange={(e) => setFile(e.target.files && e.target.files[0])} />
+          <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md" onChange={(e) => setFile(e.target.files && e.target.files[0])} />
           <button type="submit" disabled={!file || uploading}>{uploading ? 'Uploading…' : 'Upload'}</button>
         </form>
         {error && <div className={styles.error}>{error}</div>}

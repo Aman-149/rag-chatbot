@@ -5,6 +5,7 @@ Uses environment variables for secrets and configuration.
 import os
 from pathlib import Path
 from datetime import timedelta
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -13,6 +14,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "change-me-in-production")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "12345678")
+
+if not DEBUG:
+    if SECRET_KEY == "change-me-in-production":
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DEBUG is False.")
+    if POSTGRES_PASSWORD == "12345678":
+        raise ImproperlyConfigured("POSTGRES_PASSWORD must be changed when DEBUG is False.")
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # Application definition
 INSTALLED_APPS = [
@@ -67,7 +79,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("POSTGRES_DB", "rag_db"),
         "USER": os.environ.get("POSTGRES_USER", "rag_user"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "12345678"),
+        "PASSWORD": POSTGRES_PASSWORD,
         "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
     }
@@ -75,6 +87,9 @@ DATABASES = {
 
 # Custom user model (optional extension; we use Django's User + profile if needed)
 AUTH_USER_MODEL = "users.User"
+AUTHENTICATION_BACKENDS = [
+    "users.backends.EmailOrUsernameBackend",
+]
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -110,6 +125,15 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.environ.get("THROTTLE_RATE_ANON", "20/minute"),
+        "user": os.environ.get("THROTTLE_RATE_USER", "120/minute"),
+        "chat": os.environ.get("THROTTLE_RATE_CHAT", "20/minute"),
+    },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
 }
@@ -128,3 +152,4 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 FAISS_INDEX_PATH = os.environ.get("FAISS_INDEX_PATH", str(BASE_DIR / "data" / "faiss_index"))
 DOCUMENT_CHUNK_SIZE = int(os.environ.get("DOCUMENT_CHUNK_SIZE", "1000"))
 DOCUMENT_CHUNK_OVERLAP = int(os.environ.get("DOCUMENT_CHUNK_OVERLAP", "200"))
+MAX_UPLOAD_SIZE = int(os.environ.get("MAX_UPLOAD_SIZE", str(10 * 1024 * 1024)))
