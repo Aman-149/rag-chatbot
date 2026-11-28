@@ -3,6 +3,7 @@ import json
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from django.http import StreamingHttpResponse
 
@@ -14,6 +15,8 @@ from .rag_service import rag_query, rag_query_stream
 class ChatView(APIView):
     """POST: send question, get RAG response. Save to history."""
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "chat"
 
     def post(self, request):
         ser = ChatRequestSerializer(data=request.data)
@@ -43,6 +46,8 @@ class ChatView(APIView):
 class ChatStreamView(APIView):
     """POST: streaming RAG response. Saves to history after completion."""
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "chat"
 
     def post(self, request):
         ser = ChatRequestSerializer(data=request.data)

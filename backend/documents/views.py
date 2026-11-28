@@ -1,5 +1,6 @@
 """Document upload, list, delete. On upload: extract text, chunk, embed, store in FAISS."""
 import os
+from django.conf import settings
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import IsAuthenticated
@@ -31,6 +32,12 @@ class DocumentListCreateView(APIView):
         if not any(file_obj.name.lower().endswith(ext) for ext in allowed):
             return Response(
                 {"error": f"Allowed types: {', '.join(allowed)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        max_size = getattr(settings, "MAX_UPLOAD_SIZE", 10 * 1024 * 1024)
+        if file_obj.size > max_size:
+            return Response(
+                {"error": f"File too large. Maximum size is {max_size // (1024 * 1024)} MB."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         doc = Document.objects.create(
