@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import api from '../services/api'
+import api, { refreshAccessToken } from '../services/api'
 import styles from './ChatWidget.module.css'
 
 export default function ChatWidget() {
@@ -25,12 +25,18 @@ export default function ChatWidget() {
 
     try {
       const baseURL = import.meta.env.VITE_API_URL || ''
-      const token = localStorage.getItem('access')
-      const res = await fetch(baseURL + '/api/chat/stream/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: token ? 'Bearer ' + token : '' },
-        body: JSON.stringify({ question: q }),
-      })
+      const doStreamFetch = (token) =>
+        fetch(baseURL + '/api/chat/stream/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: token ? 'Bearer ' + token : '' },
+          body: JSON.stringify({ question: q }),
+        })
+
+      let res = await doStreamFetch(localStorage.getItem('access'))
+      if (res.status === 401) {
+        const newToken = await refreshAccessToken()
+        res = await doStreamFetch(newToken)
+      }
       if (!res.ok) throw new Error('Request failed')
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
