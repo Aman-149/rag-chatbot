@@ -39,8 +39,15 @@ class DocumentListCreateView(APIView):
             original_filename=file_obj.name,
         )
         try:
-            process_uploaded_document(doc.file.path, doc.original_filename, doc.id)
+            process_uploaded_document(
+                doc.file.path,
+                doc.original_filename,
+                doc.id,
+                request.user.id,
+            )
         except Exception as e:
+            if doc.file and os.path.isfile(doc.file.path):
+                doc.file.delete(save=False)
             doc.delete()
             return Response(
                 {"error": f"Processing failed: {str(e)}"},
@@ -60,7 +67,7 @@ class DocumentDetailView(APIView):
             doc = self.get_object(request, pk)
         except Document.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
-        remove_document_chunks_from_faiss(doc.id)
+        remove_document_chunks_from_faiss(request.user.id, doc.id)
         if doc.file and os.path.isfile(doc.file.path):
             doc.file.delete(save=False)
         doc.delete()
