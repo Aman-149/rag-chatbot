@@ -38,36 +38,56 @@ export default function ChatWidget() {
         res = await doStreamFetch(newToken)
       }
       if (!res.ok) throw new Error('Request failed')
+
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let full = ''
+      let buffer = ''
+
       setMessages((prev) => {
         const next = prev.slice()
         const last = next[next.length - 1]
         if (last && last.typing) next[next.length - 1] = { ...last, content: '', typing: false }
         return next
       })
+
+      const processLine = (line) => {
+        const trimmed = line.trim()
+        if (!trimmed) return
+        let obj
+        try {
+          obj = JSON.parse(trimmed)
+        } catch (_) {
+          return
+        }
+        if (obj.error) throw new Error(obj.error)
+        if (obj.chunk) {
+          full += obj.chunk
+          setMessages((prev) => {
+            const n = prev.slice()
+            const last = n[n.length - 1]
+            if (last && last.role === 'assistant') n[n.length - 1] = { ...last, content: full, typing: false }
+            else n.push({ role: 'assistant', content: full, typing: false })
+            return n
+          })
+        }
+      }
+
       while (true) {
         const { done, value } = await reader.read()
-        if (done) break
-        const text = decoder.decode(value, { stream: true })
-        const lines = text.split('\n').filter(Boolean)
-        for (const line of lines) {
-          try {
-            const obj = JSON.parse(line)
-            if (obj.chunk) {
-              full += obj.chunk
-              setMessages((prev) => {
-                const n = prev.slice()
-                const last = n[n.length - 1]
-                if (last && last.role === 'assistant') n[n.length - 1] = { ...last, content: full, typing: false }
-                else n.push({ role: 'assistant', content: full, typing: false })
-                return n
-              })
-            }
-            if (obj.error) throw new Error(obj.error)
-          } catch (_) {}
+        if (done) {
+          buffer += decoder.decode()
+          break
         }
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const line of lines) {
+          processLine(line)
+        }
+      }
+      if (buffer) {
+        processLine(buffer)
       }
     } catch (err) {
       setMessages((prev) => {
