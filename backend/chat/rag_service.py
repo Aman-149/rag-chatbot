@@ -27,10 +27,10 @@ def get_llm(streaming=False):
     )
 
 
-def get_rag_chain(streaming=False):
+def get_rag_chain(user_id: int, streaming: bool = False):
     if not LANGCHAIN_AVAILABLE:
         raise RuntimeError("LangChain not installed")
-    vectorstore = load_faiss_index()
+    vectorstore = load_faiss_index(user_id)
     if not vectorstore:
         raise ValueError("No documents in knowledge base. Upload documents first.")
     retriever = vectorstore.as_retriever(search_kwargs={"k": 5})
@@ -57,14 +57,14 @@ Answer:"""
     return chain
 
 
-def rag_query(question):
+def rag_query(question: str, user_id: int):
     """Non-streaming RAG query. Returns full response string."""
-    chain = get_rag_chain(streaming=False)
+    chain = get_rag_chain(user_id=user_id, streaming=False)
     return chain.invoke(question)
 
 
-def rag_query_stream(question):
+def rag_query_stream(question: str, user_id: int):
     """Streaming RAG query. Yields chunks."""
-    chain = get_rag_chain(streaming=True)
+    chain = get_rag_chain(user_id=user_id, streaming=True)
     for chunk in chain.stream(question):
         yield chunk

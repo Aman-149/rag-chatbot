@@ -22,7 +22,7 @@ class ChatView(APIView):
         if not question:
             return Response({"error": "Question is required."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            answer = rag_query(question)
+            answer = rag_query(question, request.user.id)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
@@ -53,9 +53,11 @@ class ChatStreamView(APIView):
         # Collect chunks to save; stream to client
         full_response = []
 
+        user_id = request.user.id
+
         def stream():
             try:
-                for chunk in rag_query_stream(question):
+                for chunk in rag_query_stream(question, user_id):
                     full_response.append(chunk)
                     yield json.dumps({"chunk": chunk}) + "\n"
                 response_text = "".join(full_response)
