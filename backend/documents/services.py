@@ -2,7 +2,10 @@
 RAG service layer: text extraction, chunking, embeddings, FAISS.
 Uses LangChain and OpenAI (or configurable LLM).
 """
+import fcntl
 import os
+import shutil
+from contextlib import contextmanager
 from pathlib import Path
 from typing import List, Optional
 
@@ -82,15 +85,31 @@ def chunk_text(
     return splitter.split_text(text)
 
 
-def get_faiss_index_path() -> Path:
+def get_base_faiss_path() -> Path:
     path = Path(getattr(settings, "FAISS_INDEX_PATH", "") or str(Path(settings.BASE_DIR) / "data" / "faiss_index"))
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def load_faiss_index():
-    """Load existing FAISS index from disk if present."""
-    index_path = get_faiss_index_path()
+def get_faiss_index_path(user_id: int) -> Path:
+    return get_base_faiss_path() / f"user_{user_id}"
+
+
+@contextmanager
+def _user_faiss_lock(user_id: int):
+    """Acquire an exclusive file lock for a user's FAISS index."""
+    lock_path = get_base_faiss_path() / f".user_{user_id}.lock"
+    with open(lock_path, "a+") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def load_faiss_index(user_id: int):
+    """Load existing per-user FAISS index from disk if present."""
+    index_path = get_faiss_index_path(user_id)
     index_file = index_path / "index.faiss"
     pkl_file = index_path / "index.pkl"
     if not index_file.exists() or not pkl_file.exists():
@@ -99,60 +118,76 @@ def load_faiss_index():
     return FAISS.load_local(str(index_path), embeddings, allow_dangerous_deserialization=True)
 
 
-def save_faiss_index(vectorstore) -> None:
-    """Persist FAISS index to disk."""
-    index_path = get_faiss_index_path()
+def save_faiss_index(vectorstore, user_id: int) -> None:
+    """Persist per-user FAISS index to disk."""
+    index_path = get_faiss_index_path(user_id)
+    index_path.mkdir(parents=True, exist_ok=True)
     vectorstore.save_local(str(index_path))
 
 
 def add_documents_to_faiss(
+    user_id: int,
     texts: List[str],
     metadatas: Optional[List[dict]] = None,
+    ids: Optional[List[str]] = None,
 ) -> None:
-    """Add document chunks to FAISS (merge with existing if any)."""
+    """Add document chunks to the user's FAISS index (merge with existing if any)."""
     if not LANGCHAIN_AVAILABLE or not FAISS or not LCDocument:
         raise RuntimeError("LangChain/FAISS not available")
     embeddings = get_embeddings()
     docs = [LCDocument(page_content=t, metadata=metadatas[i] if metadatas else {}) for i, t in enumerate(texts)]
-    existing = load_faiss_index()
-    if existing:
-        existing.add_documents(docs)
-        save_faiss_index(existing)
-    else:
-        new_store = FAISS.from_documents(docs, embeddings)
-        save_faiss_index(new_store)
+    with _user_faiss_lock(user_id):
+        existing = load_faiss_index(user_id)
+        if existing:
+            existing.add_documents(docs, ids=ids)
+            save_faiss_index(existing, user_id)
+        else:
+            new_store = FAISS.from_documents(docs, embeddings, ids=ids)
+            save_faiss_index(new_store, user_id)
 
 
-def remove_document_chunks_from_faiss(document_id: int) -> None:
-    """
-    FAISS does not support native delete. Rebuild index excluding chunks for this document_id.
-    """
-    existing = load_faiss_index()
-    if not existing:
-        return
-    # Get all documents from docstore and filter by metadata
-    docstore = existing.docstore
-    index_to_id = existing.index_to_docstore_id
-    kept_docs = []
-    for idx, doc_id in index_to_id.items():
-        doc = docstore.search(doc_id)
-        if doc and doc.metadata.get("document_id") != document_id:
-            kept_docs.append(doc)
-    index_path = get_faiss_index_path()
-    if not kept_docs:
-        for f in index_path.glob("*"):
-            f.unlink()
-        return
-    embeddings = get_embeddings()
-    new_store = FAISS.from_documents(kept_docs, embeddings)
-    save_faiss_index(new_store)
+def remove_document_chunks_from_faiss(user_id: int, document_id: int) -> None:
+    """Delete chunks belonging to document_id from the user's FAISS index without re-embedding."""
+    with _user_faiss_lock(user_id):
+        existing = load_faiss_index(user_id)
+        if not existing:
+            return
+        docstore = existing.docstore
+        index_to_id = existing.index_to_docstore_id
+        ids_to_delete = []
+        for doc_id in index_to_id.values():
+            doc = docstore.search(doc_id)
+            if doc and getattr(doc, "metadata", None) and doc.metadata.get("document_id") == document_id:
+                ids_to_delete.append(doc_id)
+        if not ids_to_delete:
+            return
+        existing.delete(ids_to_delete)
+        index_path = get_faiss_index_path(user_id)
+        if not existing.index_to_docstore_id:
+            shutil.rmtree(index_path, ignore_errors=True)
+            return
+        save_faiss_index(existing, user_id)
 
 
-def process_uploaded_document(file_path: str, original_filename: str, document_id: int) -> None:
-    """Extract text, chunk, embed, and add to FAISS. Store metadata in index via doc id."""
+def process_uploaded_document(
+    file_path: str,
+    original_filename: str,
+    document_id: int,
+    user_id: int,
+) -> None:
+    """Extract text, chunk, embed, and add to the user's FAISS index."""
     text = extract_text_from_file(file_path, original_filename)
     if not text.strip():
         raise ValueError("No text extracted from document")
     chunks = chunk_text(text)
-    metadatas = [{"document_id": document_id, "chunk_index": i} for i in range(len(chunks))]
-    add_documents_to_faiss(chunks, metadatas)
+    metadatas = [
+        {
+            "user_id": user_id,
+            "document_id": document_id,
+            "filename": original_filename,
+            "chunk_index": i,
+        }
+        for i in range(len(chunks))
+    ]
+    ids = [f"{document_id}:{i}" for i in range(len(chunks))]
+    add_documents_to_faiss(user_id, chunks, metadatas, ids=ids)
