@@ -1,16 +1,22 @@
 :root {
-  --bg: #0d0f12;
-  --bg-elevated: #161a20;
-  --bg-card: #1c2128;
-  --border: #30363d;
-  --text: #e6edf3;
-  --text-muted: #8b949e;
-  --accent: #58a6ff;
-  --accent-dim: #388bfd66;
-  --success: #3fb950;
-  --danger: #f85149;
-  --radius: 12px;
-  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --bg: #080a0f;
+  --bg-elevated: #10141d;
+  --bg-card: rgba(19, 24, 36, 0.78);
+  --bg-glass: rgba(16, 20, 29, 0.72);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-indigo: #6366f1;
+  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #38bdf8 100%);
+  --accent-dim: rgba(56, 189, 248, 0.25);
+  --success: #34d399;
+  --danger: #f87171;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
 
@@ -22,30 +28,57 @@
 
 body {
   font-family: var(--font-sans);
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(99, 102, 241, 0.16), transparent),
+    radial-gradient(ellipse 60% 45% at 85% 10%, rgba(56, 189, 248, 0.12), transparent);
+  background-attachment: fixed;
   color: var(--text);
   line-height: 1.6;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
   color: var(--accent);
   text-decoration: none;
+  transition: color 0.15s ease;
 }
+
 a:hover {
-  text-decoration: underline;
+  color: #7dd3fc;
 }
 
 button {
   font-family: inherit;
   cursor: pointer;
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
+  transition: all 0.15s ease;
 }
 
-input, textarea {
+input,
+textarea {
   font-family: inherit;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
 }
 
 .app-loading {
@@ -54,4 +87,5 @@ input, textarea {
   justify-content: center;
   min-height: 100vh;
   color: var(--text-muted);
+  font-size: 0.95rem;
 }
