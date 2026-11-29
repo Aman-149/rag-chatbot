@@ -51,12 +51,16 @@ function IconCopy() {
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [sessionId, setSessionId] = useState(null)
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [history, setHistory] = useState([])
-  const [expandedHistoryId, setExpandedHistoryId] = useState(null)
+  const [sessions, setSessions] = useState([])
+  const [documents, setDocuments] = useState([])
+  const [selectedDocIds, setSelectedDocIds] = useState([])
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [activeSnippet, setActiveSnippet] = useState(null)
   const [copiedIndex, setCopiedIndex] = useState(null)
   const messagesEndRef = useRef(null)
   const abortControllerRef = useRef(null)
@@ -65,11 +69,33 @@ export default function ChatWidget() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  useEffect(() => {
+    if (!open) return
+    api
+      .get('/api/documents/')
+      .then((r) => setDocuments(r.data || []))
+      .catch(() => setDocuments([]))
+  }, [open])
+
   const handleCopy = (text, idx) => {
     navigator.clipboard?.writeText(text).then(() => {
       setCopiedIndex(idx)
       setTimeout(() => setCopiedIndex((prev) => (prev === idx ? null : prev)), 1500)
     })
+  }
+
+  const toggleDocFilter = (docId) => {
+    setSelectedDocIds((prev) =>
+      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+    )
+  }
+
+  const startNewChat = () => {
+    if (loading) return
+    setSessionId(null)
+    setMessages([])
+    setActiveSnippet(null)
+    setHistoryOpen(false)
   }
 
   const stopGeneration = () => {
@@ -80,12 +106,17 @@ export default function ChatWidget() {
     const q = input.trim()
     if (!q || loading) return
     setInput('')
+    setActiveSnippet(null)
     setMessages((prev) => [...prev, { role: 'user', content: q }])
     setLoading(true)
-    setMessages((prev) => [...prev, { role: 'assistant', content: '', typing: true }])
+    setMessages((prev) => [...prev, { role: 'assistant', content: '', typing: true, sources: [] }])
 
     const controller = new AbortController()
     abortControllerRef.current = controller
+
+    const payload = { question: q }
+    if (sessionId) payload.session_id = sessionId
+    if (selectedDocIds.length > 0) payload.document_ids = selectedDocIds
 
     try {
       const baseURL = import.meta.env.VITE_API_URL || ''
@@ -96,7 +127,7 @@ export default function ChatWidget() {
             'Content-Type': 'application/json',
             Authorization: token ? 'Bearer ' + token : '',
           },
-          body: JSON.stringify({ question: q }),
+          body: JSON.stringify(payload),
           signal: controller.signal,
         })
 
@@ -138,6 +169,9 @@ export default function ChatWidget() {
           return
         }
         if (obj.error) throw new Error(obj.error)
+        if (obj.session_id) {
+          setSessionId(obj.session_id)
+        }
         if (obj.chunk) {
           full += obj.chunk
           setMessages((prev) => {
@@ -146,7 +180,17 @@ export default function ChatWidget() {
             if (last && last.role === 'assistant') {
               n[n.length - 1] = { ...last, content: full, typing: false }
             } else {
-              n.push({ role: 'assistant', content: full, typing: false })
+              n.push({ role: 'assistant', content: full, typing: false, sources: [] })
+            }
+            return n
+          })
+        }
+        if (Array.isArray(obj.sources)) {
+          setMessages((prev) => {
+            const n = prev.slice()
+            const last = n[n.length - 1]
+            if (last && last.role === 'assistant') {
+              n[n.length - 1] = { ...last, sources: obj.sources }
             }
             return n
           })
@@ -189,7 +233,9 @@ export default function ChatWidget() {
           const last = n[n.length - 1]
           const errMsgObj = {
             role: 'assistant',
-            content: needsDocs ? 'Your knowledge base is empty. Upload a document first to start asking questions.' : errText,
+            content: needsDocs
+              ? 'Your knowledge base is empty. Upload a document first to start asking questions.'
+              : errText,
             typing: false,
             error: true,
             needsDocs,
@@ -205,12 +251,48 @@ export default function ChatWidget() {
     }
   }
 
-  const loadHistory = () => {
+  const loadSessions = () => {
     setHistoryOpen(true)
     api
-      .get('/api/chat/history/')
-      .then((r) => setHistory(r.data))
-      .catch(() => setHistory([]))
+      .get('/api/chat/sessions/')
+      .then((r) => setSessions(r.data?.results ?? r.data ?? []))
+      .catch(() => setSessions([]))
+  }
+
+  const openSession = (id) => {
+    api
+      .get(`/api/chat/sessions/${id}/`)
+      .then((r) => {
+        const turns = r.data?.messages || []
+        const restored = []
+        for (const t of turns) {
+          restored.push({ role: 'user', content: t.question })
+          restored.push({
+            role: 'assistant',
+            content: t.response,
+            sources: t.sources || [],
+          })
+        }
+        setSessionId(id)
+        setMessages(restored)
+        setActiveSnippet(null)
+        setHistoryOpen(false)
+      })
+      .catch(() => {})
+  }
+
+  const deleteSession = (e, id) => {
+    e.stopPropagation()
+    api
+      .delete(`/api/chat/sessions/${id}/`)
+      .then(() => {
+        setSessions((prev) => prev.filter((s) => s.id !== id))
+        if (sessionId === id) {
+          setSessionId(null)
+          setMessages([])
+        }
+      })
+      .catch(() => {})
   }
 
   return (
@@ -229,13 +311,13 @@ export default function ChatWidget() {
           <div className={styles.header}>
             <h3>Document Q&amp;A</h3>
             <div className={styles.headerActions}>
-              {messages.length > 0 && !historyOpen && (
+              {!historyOpen && (
                 <button
                   type="button"
                   className={styles.headerBtn}
-                  onClick={() => setMessages([])}
+                  onClick={startNewChat}
                   disabled={loading}
-                  title="Clear current chat"
+                  title="Start a new conversation"
                 >
                   New
                 </button>
@@ -243,7 +325,7 @@ export default function ChatWidget() {
               <button
                 type="button"
                 className={styles.headerBtn}
-                onClick={() => (historyOpen ? setHistoryOpen(false) : loadHistory())}
+                onClick={() => (historyOpen ? setHistoryOpen(false) : loadSessions())}
               >
                 {historyOpen ? 'Chat' : 'History'}
               </button>
@@ -259,43 +341,92 @@ export default function ChatWidget() {
             </div>
           </div>
 
+          {!historyOpen && documents.length > 0 && (
+            <div className={styles.filterBar}>
+              <button
+                type="button"
+                className={styles.filterToggle}
+                onClick={() => setFilterOpen((f) => !f)}
+              >
+                <span>
+                  Scope:{' '}
+                  <strong>
+                    {selectedDocIds.length === 0
+                      ? `All documents (${documents.length})`
+                      : `${selectedDocIds.length} selected`}
+                  </strong>
+                </span>
+                <span>{filterOpen ? '▲' : '▼'}</span>
+              </button>
+              {filterOpen && (
+                <div className={styles.filterPills}>
+                  <button
+                    type="button"
+                    className={`${styles.filterPill} ${selectedDocIds.length === 0 ? styles.filterPillActive : ''}`}
+                    onClick={() => setSelectedDocIds([])}
+                  >
+                    All
+                  </button>
+                  {documents.map((d) => {
+                    const active = selectedDocIds.includes(d.id)
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        className={`${styles.filterPill} ${active ? styles.filterPillActive : ''}`}
+                        onClick={() => toggleDocFilter(d.id)}
+                        title={d.original_filename || d.file}
+                      >
+                        {d.original_filename || d.file}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {historyOpen ? (
             <div className={styles.historyPanel}>
               <button type="button" className={styles.backBtn} onClick={() => setHistoryOpen(false)}>
                 ← Back to chat
               </button>
               <ul className={styles.historyList}>
-                {history.map((h) => {
-                  const isItemExpanded = expandedHistoryId === h.id
-                  return (
-                    <li
-                      key={h.id}
-                      className={styles.historyItem}
-                      onClick={() => setExpandedHistoryId(isItemExpanded ? null : h.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          setExpandedHistoryId(isItemExpanded ? null : h.id)
-                        }
-                      }}
-                    >
-                      <p className={styles.historyQ}>{h.question}</p>
-                      {isItemExpanded ? (
-                        <div className={`${styles.historyAFull} ${styles.markdown}`}>
-                          <ReactMarkdown>{h.response}</ReactMarkdown>
-                        </div>
-                      ) : (
-                        <p className={styles.historyA}>
-                          {h.response.length > 140 ? `${h.response.slice(0, 140)}…` : h.response}
-                        </p>
-                      )}
-                      <time>{new Date(h.timestamp).toLocaleString()}</time>
-                    </li>
-                  )
-                })}
-                {history.length === 0 && <li className={styles.muted}>No past chats yet.</li>}
+                {sessions.map((s) => (
+                  <li
+                    key={s.id}
+                    className={`${styles.historyItem} ${sessionId === s.id ? styles.historyItemActive : ''}`}
+                    onClick={() => openSession(s.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openSession(s.id)
+                      }
+                    }}
+                  >
+                    <div className={styles.historyRow}>
+                      <p className={styles.historyQ}>{s.title}</p>
+                      <button
+                        type="button"
+                        className={styles.historyDelete}
+                        onClick={(e) => deleteSession(e, s.id)}
+                        aria-label="Delete session"
+                        title="Delete session"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className={styles.historyMeta}>
+                      <span>
+                        {s.message_count} {s.message_count === 1 ? 'turn' : 'turns'}
+                      </span>
+                      <time>{new Date(s.updated_at).toLocaleString()}</time>
+                    </div>
+                  </li>
+                ))}
+                {sessions.length === 0 && <li className={styles.muted}>No past sessions yet.</li>}
               </ul>
             </div>
           ) : (
@@ -303,7 +434,9 @@ export default function ChatWidget() {
               <div className={styles.messages}>
                 {messages.length === 0 && (
                   <div className={styles.emptyChat}>
-                    <p className={styles.muted}>Ask a question about your uploaded documents.</p>
+                    <p className={styles.muted}>
+                      Ask a question about your uploaded documents. Follow-up questions remember context.
+                    </p>
                     <Link to="/admin" className={styles.emptyLink} onClick={() => setOpen(false)}>
                       Manage knowledge base →
                     </Link>
@@ -327,6 +460,7 @@ export default function ChatWidget() {
                         <div className={styles.markdown}>
                           <ReactMarkdown>{m.content}</ReactMarkdown>
                         </div>
+
                         {m.needsDocs && (
                           <Link
                             to="/admin"
@@ -336,6 +470,37 @@ export default function ChatWidget() {
                             Upload documents →
                           </Link>
                         )}
+
+                        {Array.isArray(m.sources) && m.sources.length > 0 && (
+                          <div className={styles.sourcesBox}>
+                            <span className={styles.sourcesLabel}>Sources:</span>
+                            <div className={styles.sourceChips}>
+                              {m.sources.map((src, sIdx) => {
+                                const key = `${i}-${sIdx}`
+                                const isActive = activeSnippet === key
+                                return (
+                                  <button
+                                    key={key}
+                                    type="button"
+                                    className={`${styles.sourceChip} ${isActive ? styles.sourceChipActive : ''}`}
+                                    onClick={() => setActiveSnippet(isActive ? null : key)}
+                                  >
+                                    {src.filename}
+                                    {src.chunk_index !== null && src.chunk_index !== undefined
+                                      ? ` #${src.chunk_index + 1}`
+                                      : ''}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                            {activeSnippet && activeSnippet.startsWith(`${i}-`) && (
+                              <div className={styles.snippetBox}>
+                                {m.sources[Number(activeSnippet.split('-')[1])]?.snippet}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         {!m.error && m.content && !loading && (
                           <button
                             type="button"
