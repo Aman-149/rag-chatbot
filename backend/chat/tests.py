@@ -132,3 +132,53 @@ class ChatIsolationAndPaginationTests(APITestCase):
         self.assertIsNotNone(page2.data["previous"])
         self.assertEqual(len(page2.data["results"]), 5)
         self.assertEqual(page2.data["results"][-1]["question"], "Question 0")
+
+    @patch("documents.services.get_embeddings", return_value=FakeEmbeddings())
+    @patch("chat.rag_service.get_llm")
+    def test_sessions_sources_and_document_scoping(self, mock_get_llm, _mock_embeddings):
+        mock_get_llm.return_value = GenericFakeChatModel(
+            messages=iter(["First answer.", "Follow-up answer."])
+        )
+        self.client.force_authenticate(user=self.user_a)
+
+        doc1 = self.client.post(
+            self.doc_url,
+            {"file": SimpleUploadedFile("alpha.txt", b"Alpha project budget is 100k.", content_type="text/plain")},
+            format="multipart",
+        )
+        doc2 = self.client.post(
+            self.doc_url,
+            {"file": SimpleUploadedFile("beta.txt", b"Beta project deadline is Friday.", content_type="text/plain")},
+            format="multipart",
+        )
+        self.assertEqual(doc1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(doc2.status_code, status.HTTP_201_CREATED)
+        doc1_id = doc1.data["id"]
+
+        # First turn scoped to doc1 creates a session and returns sources
+        res1 = self.client.post(
+            self.chat_url,
+            {"question": "What is the budget?", "document_ids": [doc1_id]},
+            format="json",
+        )
+        self.assertEqual(res1.status_code, status.HTTP_201_CREATED)
+        session_id = res1.data["session_id"]
+        self.assertIsNotNone(session_id)
+        self.assertTrue(len(res1.data["sources"]) >= 1)
+        self.assertTrue(all(s["document_id"] == doc1_id for s in res1.data["sources"]))
+
+        # Follow-up turn reuses the same session
+        res2 = self.client.post(
+            self.chat_url,
+            {"question": "Can you repeat that?", "session_id": session_id},
+            format="json",
+        )
+        self.assertEqual(res2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res2.data["session_id"], session_id)
+
+        # Session detail lists both turns in order
+        session_detail = self.client.get(reverse("chat-session-detail", args=[session_id]))
+        self.assertEqual(session_detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(session_detail.data["messages"]), 2)
+        self.assertEqual(session_detail.data["messages"][0]["question"], "What is the budget?")
+        self.assertEqual(session_detail.data["messages"][1]["question"], "Can you repeat that?")
