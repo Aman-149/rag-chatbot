@@ -38,56 +38,176 @@
   font-size: 0.9rem;
 }
 
+.btnSecondary:hover:not(:disabled) {
+  background: var(--border);
+}
+
 .main {
   flex: 1;
   padding: 2rem;
-  max-width: 800px;
+  max-width: 840px;
   margin: 0 auto;
   width: 100%;
 }
 
-.main h1 {
-  margin-bottom: 0.5rem;
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.titleRow h1 {
+  margin-bottom: 0.35rem;
 }
 
 .subtitle {
   color: var(--text-muted);
-  margin-bottom: 2rem;
 }
 
-.uploadForm {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
+.countBadge {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.uploadSection {
   margin-bottom: 1.5rem;
 }
 
-.uploadForm input[type="file"] {
-  flex: 1;
-  padding: 0.5rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text);
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.uploadForm button {
-  padding: 0.5rem 1rem;
+.dropzone:hover,
+.dropzone:focus-visible {
+  border-color: var(--accent);
+  background: rgba(88, 166, 255, 0.05);
+  outline: none;
+}
+
+.dropzoneActive {
+  border-color: var(--accent);
+  background: rgba(88, 166, 255, 0.1);
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.uploadIcon {
+  color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+
+.dropText {
+  font-size: 0.95rem;
+  margin-bottom: 0.25rem;
+}
+
+.dropHint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.queue {
+  margin-top: 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+
+.queueList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.queueItem {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.9rem;
+}
+
+.queueName {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queueSize {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.removeBtn {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0.15rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+.removeBtn:hover {
+  color: var(--danger);
+}
+
+.queueActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+.uploadStatus {
+  margin-right: auto;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.uploadBtn {
+  padding: 0.5rem 1.1rem;
   background: var(--accent);
   color: var(--bg);
   font-weight: 600;
 }
 
-.uploadForm button:disabled {
+.uploadBtn:hover:not(:disabled) {
+  background: #79b8ff;
+}
+
+.uploadBtn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 .error {
   background: rgba(248, 81, 73, 0.15);
+  border: 1px solid rgba(248, 81, 73, 0.4);
   color: var(--danger);
-  padding: 0.75rem;
+  padding: 0.75rem 1rem;
   border-radius: 8px;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
 }
 
 .list h2 {
@@ -99,6 +219,14 @@
   color: var(--text-muted);
 }
 
+.emptyState {
+  padding: 2rem;
+  text-align: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .list ul {
   list-style: none;
 }
@@ -106,23 +234,43 @@
 .docRow {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem;
+  gap: 0.85rem;
+  padding: 0.75rem 1rem;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   margin-bottom: 0.5rem;
 }
 
+.extBadge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(88, 166, 255, 0.15);
+  color: var(--accent);
+  letter-spacing: 0.03em;
+}
+
 .docName {
   flex: 1;
   font-family: var(--font-mono);
   font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .docDate {
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+
+.confirmGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .deleteBtn {
@@ -135,4 +283,20 @@
 
 .deleteBtn:hover {
   background: rgba(248, 81, 73, 0.2);
+}
+
+.confirmDeleteBtn {
+  background: var(--danger);
+  color: #fff;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cancelBtn {
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
 }
