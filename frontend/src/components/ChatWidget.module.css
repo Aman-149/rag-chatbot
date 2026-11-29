@@ -7,12 +7,12 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--bg);
-  font-size: 1.5rem;
   box-shadow: 0 4px 20px var(--accent-dim);
   z-index: 9998;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .bubble:hover {
@@ -21,6 +21,9 @@
 }
 
 .bubbleIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
 }
 
@@ -28,18 +31,24 @@
   position: fixed;
   bottom: 90px;
   right: 24px;
-  width: 400px;
+  width: 420px;
   max-width: calc(100vw - 48px);
-  height: 520px;
+  height: 540px;
   max-height: calc(100vh - 120px);
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
   z-index: 9999;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  transition: width 0.2s ease, height 0.2s ease;
+}
+
+.panelExpanded {
+  width: min(880px, calc(100vw - 48px));
+  height: min(82vh, 760px);
 }
 
 .header {
@@ -56,15 +65,42 @@
   font-weight: 600;
 }
 
-.historyBtn, .backBtn {
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.headerBtn,
+.backBtn {
   background: transparent;
   color: var(--accent);
   font-size: 0.85rem;
-  padding: 0.35rem 0.5rem;
+  padding: 0.35rem 0.55rem;
 }
 
-.historyBtn:hover, .backBtn:hover {
-  text-decoration: underline;
+.headerBtn:hover:not(:disabled),
+.backBtn:hover {
+  background: rgba(88, 166, 255, 0.1);
+}
+
+.headerBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.iconBtn {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconBtn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .messages {
@@ -76,26 +112,124 @@
   gap: 0.75rem;
 }
 
+.emptyChat {
+  margin: auto 0;
+  text-align: center;
+  padding: 1.5rem 1rem;
+}
+
+.emptyLink {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
 .msgUser {
   align-self: flex-end;
   max-width: 85%;
-  padding: 0.6rem 1rem;
+  padding: 0.65rem 1rem;
   background: var(--accent);
   color: var(--bg);
   border-radius: 14px 14px 4px 14px;
   font-size: 0.95rem;
+  word-break: break-word;
 }
 
 .msgBot {
   align-self: flex-start;
-  max-width: 85%;
-  padding: 0.6rem 1rem;
+  max-width: 88%;
+  padding: 0.7rem 1rem;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 14px 14px 14px 4px;
-  font-size: 0.95rem;
-  white-space: pre-wrap;
+  font-size: 0.94rem;
   word-break: break-word;
+}
+
+.msgError {
+  border-color: rgba(248, 81, 73, 0.45);
+  background: rgba(248, 81, 73, 0.1);
+}
+
+.markdown p {
+  margin-bottom: 0.5rem;
+}
+
+.markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0.4rem 0 0.5rem 1.25rem;
+}
+
+.markdown li {
+  margin-bottom: 0.25rem;
+}
+
+.markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+}
+
+.markdown pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+.markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.markdown blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.75rem;
+  color: var(--text-muted);
+  margin: 0.4rem 0;
+}
+
+.uploadCta {
+  display: inline-block;
+  margin-top: 0.6rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.uploadCta:hover {
+  background: #79b8ff;
+  text-decoration: none;
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+  padding: 0.2rem 0.45rem;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.copyBtn:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
 }
 
 .typing {
@@ -132,8 +266,13 @@
 }
 
 .form button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+.stopBtn {
+  background: var(--danger) !important;
+  color: #fff !important;
 }
 
 .muted {
@@ -148,27 +287,46 @@
   padding: 1rem;
 }
 
+.backBtn {
+  margin-bottom: 0.75rem;
+  padding-left: 0;
+}
+
 .historyList {
   list-style: none;
 }
 
 .historyItem {
   padding: 0.75rem;
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
   margin-bottom: 0.5rem;
   border-radius: 8px;
   background: var(--bg-elevated);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.historyItem:hover {
+  border-color: var(--accent);
 }
 
 .historyQ {
   font-weight: 500;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
 }
 
 .historyA {
   color: var(--text-muted);
   font-size: 0.85rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.historyAFull {
+  color: var(--text);
+  font-size: 0.88rem;
+  margin-bottom: 0.45rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
 }
 
 .historyItem time {
