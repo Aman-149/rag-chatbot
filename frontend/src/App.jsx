@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -15,7 +15,8 @@ function ProtectedRoute({ children }) {
 
 function ChatWidgetGate() {
   const { user } = useAuth()
-  return user ? <ChatWidget /> : null
+  const { pathname } = useLocation()
+  return user && pathname !== '/' ? <ChatWidget /> : null
 }
 
 function AppRoutes() {

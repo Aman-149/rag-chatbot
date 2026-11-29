@@ -77,6 +77,21 @@ export default function ChatWidget() {
       .catch(() => setDocuments([]))
   }, [open])
 
+  useEffect(() => {
+    const handler = (e) => {
+      const { prompt, sessionId: targetSessionId } = e.detail || {}
+      setOpen(true)
+      setHistoryOpen(false)
+      if (targetSessionId) {
+        openSession(targetSessionId)
+      } else if (prompt) {
+        setInput(prompt)
+      }
+    }
+    window.addEventListener('open-rag-chat', handler)
+    return () => window.removeEventListener('open-rag-chat', handler)
+  }, [])
+
   const handleCopy = (text, idx) => {
     navigator.clipboard?.writeText(text).then(() => {
       setCopiedIndex(idx)
