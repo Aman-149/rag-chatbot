@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import Navbar from '../components/Navbar'
 import api from '../services/api'
 import styles from './Admin.module.css'
 
@@ -19,7 +18,6 @@ function getFileExt(name = '') {
 }
 
 export default function Admin() {
-  const { user, logout } = useAuth()
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -146,16 +144,7 @@ export default function Admin() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.logo}>RAG Chat</div>
-        <nav className={styles.nav}>
-          <Link to="/">Home</Link>
-          <span className={styles.user}>{user?.email}</span>
-          <button type="button" onClick={logout} className={styles.btnSecondary}>
-            Log out
-          </button>
-        </nav>
-      </header>
+      <Navbar />
 
       <main className={styles.main}>
         <div className={styles.titleRow}>
