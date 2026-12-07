@@ -1,13 +1,15 @@
 # Python
 venv/
+.venv/
 *.pyc
 __pycache__/
 
 # Django
 db.sqlite3
 .env
-/staticfiles/
+staticfiles/
 media/
+backend/data/
 
 # Node / frontend
 frontend/node_modules/
